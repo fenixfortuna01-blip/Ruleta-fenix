@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fénix - Ruleta de la Suerte</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Poppins:wght@300;400;600&display=swap');
+
+        :root {
+            --gold: #D4AF37;
+            --dark-gold: #996515;
+            --black: #0a0a0a;
+            --near-white: #fdfdfd;
+        }
+
+        body {
+            background-color: var(--black);
+            color: var(--near-white);
+            font-family: 'Poppins', sans-serif;
+            overflow: hidden;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        h1, h2 {
+            font-family: 'Cinzel', serif;
+            color: var(--gold);
+            text-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+        }
+
+        .roulette-container {
+            position: relative;
+            width: 85vw;
+            max-width: 450px;
+            aspect-ratio: 1 / 1;
+            margin: 20px auto;
+        }
+
+        #canvas {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 0 20px rgba(212, 175, 55, 0.3));
+        }
+
+        .pointer {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 50px;
+            z-index: 10;
+            fill: var(--gold);
+            filter: drop-shadow(0 0 5px black);
+        }
+
+        .center-logo {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70px;
+            height: 70px;
+            background: radial-gradient(circle, var(--gold), var(--dark-gold));
+            border-radius: 50%;
+            border: 4px solid var(--black);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+            box-shadow: 0 0 15px var(--gold);
+        }
+
+        .btn-gira {
+            background: linear-gradient(45deg, var(--dark-gold), var(--gold));
+            color: black;
+            font-family: 'Cinzel', serif;
+            font-weight: bold;
+            padding: 12px 35px;
+            border-radius: 5px;
+            font-size: 1.2rem;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 5px 15px rgba(212, 175, 55, 0.4);
+        }
+
+        .btn-gira:hover:not(:disabled) {
+            transform: scale(1.05);
+            box-shadow: 0 0 25px var(--gold);
+        }
+
+        .btn-gira:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Modal / Result box */
+        #result-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: var(--black);
+            border: 2px solid var(--gold);
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 0 50px rgba(212, 175, 55, 0.4);
+            max-width: 90%;
+            animation: modalPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes modalPop {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .result-number {
+            font-family: 'Cinzel', serif;
+            font-size: 5rem;
+            color: var(--gold);
+            margin: 20px 0;
+            display: block;
+            text-shadow: 0 0 20px rgba(212, 175, 55, 0.6);
+        }
+
+        .fenix-icon {
+            width: 40px;
+            height: 40px;
+            fill: black;
+        }
+
+        .flame-bg {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            height: 150px;
+            background: linear-gradient(to top, rgba(212, 175, 55, 0.15), transparent);
+            pointer-events: none;
+            z-index: -1;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="text-center px-4 mb-4">
+        <h1 class="text-3xl md:text-5xl mb-1">FÉNIX</h1>
+        <h2 class="text-sm md:text-md tracking-widest uppercase">Descubre tu número de la suerte</h2>
+    </div>
+
+    <div class="roulette-container">
+        <svg class="pointer" viewBox="0 0 24 24">
+            <path d="M12 21l-8-12h16z" />
+        </svg>
+
+        <canvas id="canvas"></canvas>
+
+        <div class="center-logo">
+            <svg class="fenix-icon" viewBox="0 0 24 24">
+                <path d="M12,2C12,2 9,4 7,8C5,12 5,16 7,19C7,19 12,22 17,19C19,16 19,12 17,8C15,4 12,2 12,2M12,4C13.5,5.5 15,8 15,11C15,14 13.5,16.5 12,18C10.5,16.5 9,14 9,11C9,8 10.5,5.5 12,4M12,6C11,7.5 10.5,9.5 10.5,11C10.5,12.5 11,14.5 12,16C13,14.5 13.5,12.5 13.5,11C13.5,9.5 13,7.5 12,6Z" />
+            </svg>
+        </div>
+    </div>
+
+    <div id="status-text" class="h-8 mb-4 text-gold italic opacity-70"></div>
+
+    <button id="spinBtn" class="btn-gira">GIRA YA</button>
+
+    <!-- Modal de Resultado -->
+    <div id="result-modal">
+        <div class="modal-content">
+            <h3 class="font-cinzel text-xl text-white uppercase tracking-widest">¡Felicidades!</h3>
+            <p class="text-gray-400 mt-2">Tu número de la suerte Fénix es:</p>
+            <span id="winning-number" class="result-number">--</span>
+            <button onclick="closeModal()" class="btn-gira text-sm px-6 py-2">ACEPTAR</button>
+        </div>
+    </div>
+
+    <div class="flame-bg"></div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+        const statusText = document.getElementById('status-text');
+        const modal = document.getElementById('result-modal');
+        const winningNumberSpan = document.getElementById('winning-number');
+
+        // Audio config (Synthesized beeps)
+        let audioCtx;
+        
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playTick() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.05);
+        }
+
+        function playWin() {
+            if (!audioCtx) return;
+            const frequencies = [523.25, 659.25, 783.99, 1046.50];
+            frequencies.forEach((f, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.frequency.setValueAtTime(f, audioCtx.currentTime + i * 0.1);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime + i * 0.1);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + i * 0.1 + 0.3);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(audioCtx.currentTime + i * 0.1);
+                osc.stop(audioCtx.currentTime + i * 0.1 + 0.3);
+            });
+        }
+
+        const numSectors = 100;
+        const sectors = Array.from({length: numSectors}, (_, i) => i.toString().padStart(2, '0'));
+        
+        let currentRotation = 0;
+        let isSpinning = false;
+        
+        function setupCanvas() {
+            const container = canvas.parentElement;
+            const size = container.clientWidth || 300; // Fallback size
+            canvas.width = size * 2;
+            canvas.height = size * 2;
+            drawWheel();
+        }
+
+        function drawWheel() {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = Math.max(10, canvas.width / 2 - 20); // Prevent negative radius
+            const sectorAngle = (2 * Math.PI) / numSectors;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            sectors.forEach((num, i) => {
+                const angle = i * sectorAngle + currentRotation;
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, angle, angle + sectorAngle);
+                
+                if (i === 0) ctx.fillStyle = '#D4AF37';
+                else ctx.fillStyle = i % 2 === 0 ? '#111' : '#222';
+                
+                ctx.fill();
+                ctx.strokeStyle = '#333';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle + sectorAngle / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = i === 0 ? "black" : "#D4AF37";
+                ctx.font = `bold ${canvas.width / 65}px Poppins`;
+                ctx.fillText(num, radius - 15, 5);
+                ctx.restore();
+            });
+
+            // Outer border
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+            ctx.strokeStyle = '#D4AF37';
+            ctx.lineWidth = 8;
+            ctx.stroke();
+        }
+
+        function spin() {
+            if (isSpinning) return;
+            initAudio();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            isSpinning = true;
+            spinBtn.disabled = true;
+            statusText.innerText = "La suerte está girando...";
+            
+            const spinDuration = 6000;
+            const startTime = performance.now();
+            const startRotation = currentRotation;
+            const extraSpins = 10 + Math.random() * 5;
+            const totalRotation = startRotation + Math.PI * 2 * extraSpins;
+            
+            let lastTickAngle = 0;
+            const tickThreshold = (2 * Math.PI) / numSectors;
+
+            function animate(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / spinDuration, 1);
+                
+                // Ease out cubic
+                const easeOut = 1 - Math.pow(1 - progress, 4);
+                currentRotation = startRotation + (totalRotation - startRotation) * easeOut;
+                
+                if (Math.abs(currentRotation - lastTickAngle) >= tickThreshold) {
+                    playTick();
+                    lastTickAngle = currentRotation;
+                }
+
+                drawWheel();
+
+                if (progress > 0.8) {
+                    statusText.innerText = "Y tu número de la suerte es...";
+                }
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    finishSpin();
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        function finishSpin() {
+            isSpinning = false;
+            spinBtn.disabled = false;
+            
+            const sectorAngle = (2 * Math.PI) / numSectors;
+            const normalizedRotation = (currentRotation % (2 * Math.PI));
+            let winningIndex = Math.floor((1.5 * Math.PI - normalizedRotation) / sectorAngle) % numSectors;
+            if (winningIndex < 0) winningIndex += numSectors;
+            
+            const result = sectors[winningIndex];
+            
+            setTimeout(() => {
+                playWin();
+                winningNumberSpan.innerText = result;
+                modal.style.display = 'flex';
+                statusText.innerText = "";
+            }, 500);
+        }
+
+        function closeModal() {
+            modal.style.display = 'none';
+        }
+
+        window.onload = () => {
+            setupCanvas();
+            window.addEventListener('resize', setupCanvas);
+        };
+        
+        spinBtn.addEventListener('click', spin);
+    </script>
+</body>
+</html>
